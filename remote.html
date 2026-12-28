@@ -1,0 +1,290 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090909">
+<title>CART3R REMOTE</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#090909;color:#eee;
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ min-height:100vh;
+}
+header{
+ padding:25px 20px;border-bottom:1px solid #292929;
+ display:flex;justify-content:space-between;align-items:center;
+}
+.logo{font-size:21px;font-weight:900;letter-spacing:3px}
+.logo span{color:#ff3038}
+.status{font-size:10px;color:#ff3038;letter-spacing:2px}
+main{max-width:700px;margin:auto;padding:25px 18px}
+h1{font-size:29px;margin:15px 0 5px}
+p{color:#999;line-height:1.5}
+.panel{
+ background:#141414;border:1px solid #292929;
+ border-radius:15px;padding:17px;margin:17px 0;
+}
+.grid{
+ display:grid;grid-template-columns:repeat(2,1fr);
+ gap:12px;margin:20px 0;
+}
+.tile{
+ background:#141414;border:1px solid #292929;
+ border-radius:13px;padding:16px;min-height:125px;
+ display:flex;flex-direction:column;justify-content:space-between;
+}
+.tile strong{font-size:14px}
+.tile small{color:#888}
+button{
+ background:#241012;color:white;
+ border:1px solid #492326;border-radius:9px;
+ padding:11px 13px;font-weight:700;cursor:pointer;
+}
+.primary{background:#ff3038;color:#090909;border-color:#ff3038}
+input{
+ width:100%;padding:13px;border-radius:9px;
+ border:1px solid #333;background:#090909;
+ color:white;font-size:15px;
+}
+label{display:block;font-size:11px;color:#aaa;margin:13px 0 7px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.item{
+ padding:13px 0;border-bottom:1px solid #292929;
+ display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+.item:last-child{border:0}
+.item small{display:block;color:#888;margin-top:5px;word-break:break-all}
+.small{font-size:11px;color:#777}
+.note{border-left:3px solid #ff3038;padding-left:12px;font-size:12px}
+#message{font-size:12px;color:#ff7777;margin-top:12px}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="logo">CART3R<span>.</span>REMOTE</div>
+ <div class="status">REMOTE CONTROL</div>
+</header>
+
+<main>
+<h1>Control Center.</h1>
+<p>Deine zentrale Oberfläche für eigene Geräte und Web-Dienste.</p>
+
+<div class="grid">
+ <div class="tile">
+  <strong>🌐 ROUTER</strong>
+  <small>Router-Weboberfläche</small>
+  <button onclick="openRouter()">ÖFFNEN</button>
+ </div>
+
+ <div class="tile">
+  <strong>🏠 SMART HOME</strong>
+  <small>Smart-Home-Steuerung</small>
+  <button onclick="openPreset('home')">ÖFFNEN</button>
+ </div>
+
+ <div class="tile">
+  <strong>🖥️ COMPUTER</strong>
+  <small>Eigenes PC-Dashboard</small>
+  <button onclick="openPreset('pc')">ÖFFNEN</button>
+ </div>
+
+ <div class="tile">
+  <strong>📡 NETWORK</strong>
+  <small>Netzwerk-Diagnose</small>
+  <button onclick="openLink('https://www.cloudflare.com/diagnostic-center/')">ÖFFNEN</button>
+ </div>
+
+ <div class="tile">
+  <strong>🌍 IP CHECK</strong>
+  <small>Öffentliche IP-Informationen</small>
+  <button onclick="openLink('https://ipinfo.io/')">ÖFFNEN</button>
+ </div>
+
+ <div class="tile">
+  <strong>🔒 SECURITY</strong>
+  <small>HTTPS-Sicherheitsprüfung</small>
+  <button onclick="openLink('https://securityheaders.com/')">ÖFFNEN</button>
+ </div>
+</div>
+
+<section class="panel">
+ <h3>+ ADD REMOTE DEVICE</h3>
+ <p class="small">Füge deine eigenen Geräte-Dashboards hinzu.</p>
+
+ <label>GERÄTENAME</label>
+ <input id="deviceName" placeholder="z. B. Mein Server">
+
+ <label>WEB-ADRESSE</label>
+ <input id="deviceUrl" type="url" placeholder="https://example.com">
+
+ <div class="actions">
+  <button class="primary" onclick="addDevice()">HINZUFÜGEN</button>
+ </div>
+ <div id="message"></div>
+</section>
+
+<section class="panel">
+ <h3>MY DEVICES</h3>
+ <div id="deviceList"></div>
+</section>
+
+<section class="panel">
+ <h3>SYSTEM INFORMATION</h3>
+ <div class="item">
+  <span>Browser</span><span id="browser">-</span>
+ </div>
+ <div class="item">
+  <span>Online-Status</span><span id="online">-</span>
+ </div>
+ <div class="item">
+  <span>Sprache</span><span id="language">-</span>
+ </div>
+ <div class="item">
+  <span>Plattform</span><span id="platform">-</span>
+ </div>
+</section>
+
+<p class="note">
+ REMOTE LIMITATION: CART3R REMOTE öffnet Weboberflächen und
+ autorisierte Dashboards. Es kann nicht ohne passende Dienste
+ und Berechtigungen Geräte vollständig fernsteuern.
+</p>
+
+<p class="small">CART3R REMOTE · PERSONAL CONTROL INTERFACE</p>
+</main>
+
+<script>
+const STORAGE="CART3R_REMOTE_DEVICES";
+const $=id=>document.getElementById(id);
+
+let devices=[];
+try{
+ devices=JSON.parse(localStorage.getItem(STORAGE)||"[]");
+ if(!Array.isArray(devices))devices=[];
+}catch(e){devices=[]}
+
+function openLink(url){
+ try{
+  const parsed=new URL(url);
+  if(!["https:","http:"].includes(parsed.protocol))return;
+  window.open(parsed.href,"_blank","noopener,noreferrer");
+ }catch(e){
+  $("message").textContent="Ungültige Adresse.";
+ }
+}
+
+function openRouter(){
+ const address=prompt(
+  "Adresse deiner eigenen Router-Weboberfläche:",
+  "http://192.168.1.1"
+ );
+ if(address)openLink(address);
+}
+
+function openPreset(type){
+ const title=type==="home"?"Smart-Home-Dashboard":"PC-Dashboard";
+ const address=prompt(title+" – URL eingeben:");
+ if(address)openLink(address);
+}
+
+function addDevice(){
+ const name=$("deviceName").value.trim();
+ const raw=$("deviceUrl").value.trim();
+
+ if(!name||!raw){
+  $("message").textContent="Bitte beide Felder ausfüllen.";
+  return;
+ }
+
+ let url;
+ try{
+  url=new URL(raw);
+  if(!["https:","http:"].includes(url.protocol))throw Error();
+ }catch(e){
+  $("message").textContent="Bitte eine gültige HTTP- oder HTTPS-Adresse eingeben.";
+  return;
+ }
+
+ devices.push({
+  name:name,
+  url:url.href
+ });
+
+ saveDevices();
+ $("deviceName").value="";
+ $("deviceUrl").value="";
+ $("message").textContent="Gerät hinzugefügt.";
+}
+
+function saveDevices(){
+ localStorage.setItem(STORAGE,JSON.stringify(devices));
+ renderDevices();
+}
+
+function renderDevices(){
+ const list=$("deviceList");
+ list.innerHTML="";
+
+ if(devices.length===0){
+  list.textContent="Noch keine Geräte hinzugefügt.";
+  return;
+ }
+
+ devices.forEach((device,index)=>{
+  const row=document.createElement("div");
+  row.className="item";
+
+  const info=document.createElement("div");
+  const title=document.createElement("strong");
+  title.textContent=device.name;
+
+  const url=document.createElement("small");
+  url.textContent=device.url;
+
+  info.append(title,url);
+
+  const controls=document.createElement("div");
+
+  const open=document.createElement("button");
+  open.textContent="ÖFFNEN";
+  open.onclick=()=>openLink(device.url);
+
+  const remove=document.createElement("button");
+  remove.textContent="×";
+  remove.onclick=()=>{
+   if(confirm("Dieses Ziel löschen?")){
+    devices.splice(index,1);
+    saveDevices();
+   }
+  };
+
+  controls.append(open,remove);
+  row.append(info,controls);
+  list.append(row);
+ });
+}
+
+function updateSystem(){
+ $("browser").textContent=navigator.userAgent.includes("Safari")
+  ?"Safari / WebKit":"Webbrowser";
+
+ $("online").textContent=navigator.onLine
+  ?"ONLINE":"OFFLINE";
+
+ $("language").textContent=navigator.language;
+ $("platform").textContent=navigator.platform||"Unbekannt";
+}
+
+window.addEventListener("online",updateSystem);
+window.addEventListener("offline",updateSystem);
+
+renderDevices();
+updateSystem();
+</script>
+</body>
+</html>
